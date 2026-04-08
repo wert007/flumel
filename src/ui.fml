@@ -1,0 +1,37 @@
+window:
+    #width: 640
+    #height: 480
+    #title: "Just press the button"
+    stack:
+        #col-def: 40 *
+        button:
+            #name: btn-1
+            #class: green-bg
+            #margin: 10 10 10 10
+            // equals
+            // #margin: 10
+            #valign: stretch
+            #halign: stretch
+            Switch
+        stack:
+            #visible: false
+            #name: stack
+            button:
+                Button 1
+            button:
+                Button 2
+            button:
+                Button 3
+        grid:
+            #visible: true
+            #name: grid
+            #col-def: * 80px
+            #row-def: * 2*
+            row:
+                label: This is an inline label!
+                button:
+                    And another button
+            row:
+                // Comments are created like this!
+                label: Only 2
+                label: elements possible per row

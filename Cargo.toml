@@ -1,0 +1,16 @@
+[package]
+name = "gui-chain"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+anyhow = "1.0.102"
+bytemuck = "1.25.0"
+dptree = "0.5.1"
+fontique = "0.8.0"
+# keru_text = { git = "https://github.com/kekelp/keru_text.git", version = "0.1.0" }
+parley = "0.8.0"
+pollster = "0.4.0"
+skrifa = "0.41.0"
+vello = "0.8.0"
+winit = "0.30.13"
