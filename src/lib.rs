@@ -84,7 +84,7 @@ impl Ui {
         assert!(self.root.is_some());
         self.event_handler = Some(event_handler);
         let available = self.window_data.available();
-        self.components[self.root.unwrap()].layouting(available);
+        self.components.layouting(self.root.unwrap(), available);
         let event_loop = EventLoop::new()?;
         event_loop.run_app(self).expect("Couldn't run event loop");
         Ok(())
@@ -92,7 +92,8 @@ impl Ui {
 
     fn update(&mut self) {
         let mut needs_redraw =
-            self.components[self.root.unwrap()].update(&mut self.inputs, &mut self.ui_events);
+            self.components
+                .update(self.root.unwrap(), &mut self.inputs, &mut self.ui_events);
 
         let mut event_hander = self.event_handler.take().unwrap();
         while let Some(event) = self.ui_events.pop() {
@@ -120,9 +121,14 @@ impl ApplicationHandler for Ui {
         window_id: winit::window::WindowId,
         event: winit::event::WindowEvent,
     ) {
-        let root = &self.components[self.root.unwrap()];
-        self.app
-            .handle_window_event(event_loop, window_id, event, root, &mut self.inputs);
+        self.app.handle_window_event(
+            event_loop,
+            window_id,
+            event,
+            self.root.unwrap(),
+            &mut self.inputs,
+            &mut self.components,
+        );
         self.update();
     }
 }

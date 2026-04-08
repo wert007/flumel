@@ -1,14 +1,24 @@
 use std::{
+    collections::{HashSet, VecDeque},
     marker::PhantomData,
     ops::{Index, IndexMut},
 };
 
-use vello::{
-    Scene,
-    kurbo::{Affine, Stroke},
-};
+use vello::Scene;
 
 use crate::{events::Event, input::Inputs, simple_text::SimpleText};
+
+pub use button::Button;
+mod button;
+mod label;
+pub use label::Label;
+mod container;
+pub use container::Stack;
+
+pub struct LayoutParams {
+    id: DynComponentId,
+    available: Rect,
+}
 
 #[derive(Default)]
 pub struct ComponentTree {
@@ -22,6 +32,32 @@ impl ComponentTree {
         c.component_mut().id = dyn_id;
         self.buffer.push(Box::new(c));
         id
+    }
+
+    pub fn layouting(&mut self, id: DynComponentId, available: Rect) {
+        let mut queue: VecDeque<LayoutParams> = vec![LayoutParams { id, available }].into();
+        while let Some(cur) = queue.pop_front() {
+            queue.append(&mut self[cur.id].layouting(cur.available));
+        }
+    }
+
+    pub(crate) fn update(
+        &mut self,
+        id: DynComponentId,
+        inputs: &mut Inputs,
+        ui_events: &mut Vec<Event>,
+    ) -> bool {
+        let mut queue: VecDeque<DynComponentId> = vec![id].into();
+        let mut visited = HashSet::new();
+        let mut result = false;
+        while let Some(cur) = queue.pop_front() {
+            if !visited.insert(cur) {
+                continue;
+            }
+            result |= self[cur].update(inputs, ui_events);
+            queue.extend(&self[cur].children());
+        }
+        result
     }
 }
 
@@ -140,6 +176,10 @@ impl Rect {
     fn includes(&self, x: f64, y: f64) -> bool {
         self.x <= x && x <= self.x_end() && self.y <= y && y <= self.y_end()
     }
+
+    fn center_left(&self) -> vello::kurbo::Vec2 {
+        vello::kurbo::Vec2::new(self.x, self.y + self.h * 0.5)
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -194,128 +234,21 @@ impl Default for ComponentData {
 pub trait Component {
     fn component(&self) -> &ComponentData;
     fn component_mut(&mut self) -> &mut ComponentData;
-    fn render(&self, scene: &mut Scene, target: Rect, text: &mut SimpleText);
+    fn children(&self) -> Vec<DynComponentId> {
+        Vec::new()
+    }
+    fn render(&self, scene: &mut Scene, text: &mut SimpleText, components: &ComponentTree);
     fn update(&mut self, inputs: &mut Inputs, result: &mut Vec<Event>) -> bool {
         self.component_mut().update(inputs, result);
         false
     }
 
-    fn layouting(&mut self, available: Rect) {
+    fn layouting(&mut self, available: Rect) -> VecDeque<LayoutParams> {
         self.component_mut().layouting(available);
+        VecDeque::new()
     }
 
     fn get_cursor_at(&self, x: f64, y: f64) -> Option<winit::window::CursorIcon> {
         None
-    }
-}
-
-pub struct Button {
-    component: ComponentData,
-    background: Brush,
-    text_brush: Brush,
-    font_size: f32,
-    border: StrokeBrush,
-    content: String,
-    is_hovered: bool,
-    is_clicked: bool,
-}
-
-impl Button {
-    pub fn new(text: impl Into<String>) -> Self {
-        Self {
-            component: Default::default(),
-            background: vello::peniko::color::parse_color("#b7d1e6")
-                .unwrap()
-                .to_alpha_color(),
-            text_brush: vello::peniko::color::palette::css::BLACK,
-            font_size: 18.0,
-            border: vello::peniko::color::palette::css::BLACK,
-            content: text.into(),
-            is_hovered: false,
-            is_clicked: false,
-        }
-    }
-
-    pub fn set_text(&mut self, text: impl Into<String>) {
-        self.content = text.into();
-    }
-}
-
-impl Component for Button {
-    fn update(&mut self, inputs: &mut Inputs, result: &mut Vec<Event>) -> bool {
-        let prev_is_pressed = self.component.is_pressed;
-        self.component.update(inputs, result);
-        self.component.is_pressed != prev_is_pressed
-    }
-
-    fn component(&self) -> &ComponentData {
-        &self.component
-    }
-
-    fn component_mut(&mut self) -> &mut ComponentData {
-        &mut self.component
-    }
-
-    fn get_cursor_at(&self, x: f64, y: f64) -> Option<winit::window::CursorIcon> {
-        // dbg!(self.component.bounding_box);
-        if self.component.bounding_box.includes(x, y) {
-            Some(winit::window::CursorIcon::Pointer)
-        } else {
-            None
-        }
-    }
-
-    fn render(&self, scene: &mut Scene, target: Rect, text: &mut SimpleText) {
-        let fill = if self.component.is_pressed {
-            self.background.scale_chroma(0.5)
-        } else {
-            self.background
-        };
-        let rect = self.component.bounding_box.min(target);
-        scene.draw_blurred_rounded_rect(
-            Affine::IDENTITY,
-            vello::kurbo::Rect {
-                x0: rect.x,
-                y0: rect.y,
-                x1: rect.x_end(),
-                y1: rect.y_end(),
-            },
-            fill,
-            0.,
-            0.,
-        );
-        scene.stroke(
-            &Stroke::new(1.0),
-            Affine::IDENTITY,
-            self.border,
-            None,
-            &vello::kurbo::Rect {
-                x0: rect.x,
-                y0: rect.y,
-                x1: rect.x_end(),
-                y1: rect.y_end(),
-            },
-        );
-        text.render(
-            &self.content,
-            // self.font_size,
-            self.text_brush,
-            self.font_size,
-            (rect.x, rect.y + rect.h * 0.5).into(),
-            Some(rect.w as _),
-            parley::Alignment::Center,
-            // cosmic_text::Align::Center,
-            // Some(rect.w as _),
-            // Some(rect.h as _),
-            scene,
-        );
-        // text.add(
-        //     scene,
-        //     None,
-        //     self.font_size,
-        //     Some(&vello::peniko::Brush::Solid(self.text_brush)),
-        //     Affine::translate((rect.x, rect.y + rect.h)),
-        //     &self.content,
-        // );
     }
 }

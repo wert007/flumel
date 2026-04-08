@@ -1,4 +1,4 @@
-use crate::components::Component;
+use crate::components::{Component, ComponentTree, DynComponentId, Rect};
 use crate::input::Inputs;
 use crate::simple_text::SimpleText;
 use crate::{WindowData, components};
@@ -112,8 +112,9 @@ impl SimpleVelloApp {
         event_loop: &ActiveEventLoop,
         window_id: winit::window::WindowId,
         event: WindowEvent,
-        root: &dyn Component,
+        root: DynComponentId,
         inputs: &mut Inputs,
+        components: &mut ComponentTree,
     ) {
         // Only process events for our window, and only when we have a surface.
         let (surface, valid_surface, window) = match &mut self.state {
@@ -136,7 +137,7 @@ impl SimpleVelloApp {
             }
             WindowEvent::CursorMoved { position, .. } => {
                 inputs.update_mouse_pos(position);
-                let cursor = root.get_cursor_at(position.x, position.y);
+                let cursor = components[root].get_cursor_at(position.x, position.y);
                 window.set_cursor(Cursor::Icon(cursor.unwrap_or_default()));
             }
 
@@ -146,6 +147,10 @@ impl SimpleVelloApp {
                     self.context
                         .resize_surface(surface, size.width, size.height);
                     *valid_surface = true;
+                    components.layouting(
+                        root,
+                        Rect::new(0.0, 0.0, size.width as f64, size.height as f64),
+                    );
                 } else {
                     *valid_surface = false;
                 }
@@ -161,11 +166,7 @@ impl SimpleVelloApp {
                 // the same Scene is reused so that the underlying memory allocation can also be reused.
                 self.scene.reset();
 
-                root.render(
-                    &mut self.scene,
-                    components::Rect::new(0.0, 0.0, 640.0, 480.0),
-                    &mut self.simple_text,
-                );
+                components[root].render(&mut self.scene, &mut self.simple_text, components);
                 // Re-add the objects to draw to the scene.
                 // add_shapes_to_scene(&mut self.scene);
 

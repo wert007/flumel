@@ -1,7 +1,4 @@
-use crate::{
-    Ui,
-    components::{ComponentId, DynComponentId},
-};
+use crate::{Ui, components::DynComponentId};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Event {
@@ -18,6 +15,11 @@ impl EventHandler {
         Self {
             handlers: Vec::new(),
         }
+    }
+
+    pub fn add(mut self, branch: EventHandlerBranch) -> Self {
+        self.handlers.push(branch);
+        self
     }
 
     pub fn branch<
@@ -49,7 +51,18 @@ pub struct EventHandlerBranch {
     applies: Box<dyn FnMut(&Event) -> bool>,
     endpoint: Box<dyn FnMut(&mut Ui, &Event) -> bool>,
 }
+
 impl EventHandlerBranch {
+    pub fn new<A: FnMut(&Event) -> bool + 'static, E: FnMut(&mut Ui, &Event) -> bool + 'static>(
+        applies: A,
+        endpoint: E,
+    ) -> Self {
+        EventHandlerBranch {
+            applies: Box::new(applies),
+            endpoint: Box::new(endpoint),
+        }
+    }
+
     fn handle(&mut self, event: &Event, ui: &mut Ui) -> Option<bool> {
         if (self.applies)(&event) {
             Some((self.endpoint)(ui, event))
