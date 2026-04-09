@@ -36,18 +36,7 @@ fn main() -> anyhow::Result<()> {
                 true
             }
         }));
-    // .branch(
-    //     move |e| e == &Event::Click(btn.as_dyn()),
-    //     move |u, _| {
-    //         u.get_mut(btn).set_text(format!("Clicked {count} times!"));
-    //         count += 1;
-    //         // println!("Clicked the button!");
-    //         true
-    //     },
-    // );
     ui.run(event_handler)?;
-
-    // dptree::entry().d;
 
     Ok(())
 }
