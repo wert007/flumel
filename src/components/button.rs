@@ -41,13 +41,6 @@ impl Button {
     pub fn set_text(&mut self, text: impl Into<String>) {
         self.content = text.into();
     }
-
-    pub fn on_click<T, E: FnMut(&mut T, &mut Ui<T>, &Event) -> bool + 'static>(
-        id: ComponentId<Self>,
-        endpoint: E,
-    ) -> EventHandlerBranch<T> {
-        EventHandlerBranch::new(move |_, e| e == &Event::Click(id.as_dyn()), endpoint)
-    }
 }
 
 impl Component for Button {
