@@ -42,11 +42,11 @@ impl Button {
         self.content = text.into();
     }
 
-    pub fn on_click<E: FnMut(&mut Ui, &Event) -> bool + 'static>(
+    pub fn on_click<T, E: FnMut(&mut T, &mut Ui<T>, &Event) -> bool + 'static>(
         id: ComponentId<Self>,
         endpoint: E,
-    ) -> EventHandlerBranch {
-        EventHandlerBranch::new(move |e| e == &Event::Click(id.as_dyn()), endpoint)
+    ) -> EventHandlerBranch<T> {
+        EventHandlerBranch::new(move |_, e| e == &Event::Click(id.as_dyn()), endpoint)
     }
 }
 

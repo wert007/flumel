@@ -6,25 +6,25 @@ pub enum Event {
     Hover(DynComponentId),
 }
 
-pub struct EventHandler {
-    handlers: Vec<EventHandlerBranch>,
+pub struct EventHandler<T> {
+    handlers: Vec<EventHandlerBranch<T>>,
 }
 
-impl EventHandler {
+impl<T> EventHandler<T> {
     pub fn entry() -> Self {
         Self {
             handlers: Vec::new(),
         }
     }
 
-    pub fn add(mut self, branch: EventHandlerBranch) -> Self {
+    pub fn add(mut self, branch: EventHandlerBranch<T>) -> Self {
         self.handlers.push(branch);
         self
     }
 
     pub fn branch<
-        A: FnMut(&Event) -> bool + 'static,
-        E: FnMut(&mut Ui, &Event) -> bool + 'static,
+        A: FnMut(&T, &Event) -> bool + 'static,
+        E: FnMut(&mut T, &mut Ui<T>, &Event) -> bool + 'static,
     >(
         mut self,
         applies: A,
@@ -37,23 +37,29 @@ impl EventHandler {
         self
     }
 
-    pub fn handle(&mut self, event: Event, ui: &mut Ui) -> bool {
+    pub fn handle(&mut self, event: Event, ui: &mut Ui<T>) -> bool {
+        let mut context = ui.context.take().unwrap();
         for handler in self.handlers.iter_mut() {
-            if let Some(handled) = handler.handle(&event, ui) {
+            if let Some(handled) = handler.handle(&mut context, &event, ui) {
+                ui.context = Some(context);
                 return handled;
             }
         }
+        ui.context = Some(context);
         false
     }
 }
 
-pub struct EventHandlerBranch {
-    applies: Box<dyn FnMut(&Event) -> bool>,
-    endpoint: Box<dyn FnMut(&mut Ui, &Event) -> bool>,
+pub struct EventHandlerBranch<T> {
+    applies: Box<dyn FnMut(&T, &Event) -> bool>,
+    endpoint: Box<dyn FnMut(&mut T, &mut Ui<T>, &Event) -> bool>,
 }
 
-impl EventHandlerBranch {
-    pub fn new<A: FnMut(&Event) -> bool + 'static, E: FnMut(&mut Ui, &Event) -> bool + 'static>(
+impl<T> EventHandlerBranch<T> {
+    pub fn new<
+        A: FnMut(&T, &Event) -> bool + 'static,
+        E: FnMut(&mut T, &mut Ui<T>, &Event) -> bool + 'static,
+    >(
         applies: A,
         endpoint: E,
     ) -> Self {
@@ -63,9 +69,9 @@ impl EventHandlerBranch {
         }
     }
 
-    fn handle(&mut self, event: &Event, ui: &mut Ui) -> Option<bool> {
-        if (self.applies)(&event) {
-            Some((self.endpoint)(ui, event))
+    fn handle(&mut self, context: &mut T, event: &Event, ui: &mut Ui<T>) -> Option<bool> {
+        if (self.applies)(context, &event) {
+            Some((self.endpoint)(context, ui, event))
         } else {
             None
         }

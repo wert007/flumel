@@ -29,7 +29,10 @@ impl WindowData {
     }
 }
 
-pub struct Ui {
+#[derive(Debug, Default, Clone, Copy)]
+pub struct NoContext;
+
+pub struct Ui<T = NoContext> {
     components: components::ComponentTree,
     root: Option<DynComponentId>,
     name_to_id: HashMap<&'static str, DynComponentId>,
@@ -37,10 +40,11 @@ pub struct Ui {
     app: SimpleVelloApp,
     inputs: Inputs,
     ui_events: Vec<events::Event>,
-    event_handler: Option<events::EventHandler>,
+    event_handler: Option<events::EventHandler<T>>,
+    context: Option<T>,
 }
 
-impl Ui {
+impl<T: Default> Ui<T> {
     pub fn setup() -> anyhow::Result<Self> {
         let window_data = WindowData {
             width: 640,
@@ -60,6 +64,32 @@ impl Ui {
             inputs: Default::default(),
             ui_events: Vec::new(),
             event_handler: None,
+            context: Some(Default::default()),
+        })
+    }
+}
+
+impl<T> Ui<T> {
+    pub fn setup_with_context(context: T) -> anyhow::Result<Self> {
+        let window_data = WindowData {
+            width: 640,
+            height: 480,
+            title: "Hello world!".into(),
+        };
+        let app = SimpleVelloApp::new(window_data.clone());
+
+        // Create and run a winit event loop
+
+        Ok(Self {
+            components: Default::default(),
+            root: None,
+            name_to_id: HashMap::new(),
+            window_data,
+            app,
+            inputs: Default::default(),
+            ui_events: Vec::new(),
+            event_handler: None,
+            context: Some(context),
         })
     }
 
@@ -80,7 +110,7 @@ impl Ui {
         id
     }
 
-    pub fn run(&mut self, event_handler: events::EventHandler) -> anyhow::Result<()> {
+    pub fn run(&mut self, event_handler: events::EventHandler<T>) -> anyhow::Result<()> {
         assert!(self.root.is_some());
         self.event_handler = Some(event_handler);
         let available = self.window_data.available();
@@ -106,7 +136,7 @@ impl Ui {
     }
 }
 
-impl ApplicationHandler for Ui {
+impl<T> ApplicationHandler for Ui<T> {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         self.app.resumed(event_loop);
     }
