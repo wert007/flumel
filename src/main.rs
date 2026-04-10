@@ -1,15 +1,11 @@
-use std::sync::{Arc, atomic::AtomicUsize};
-
 use gui_chain::{
     Ui,
     components::{Button, Label, Stack},
     events::EventHandler,
 };
 
-// mod vello_interface;
 fn main() -> anyhow::Result<()> {
-    // Setup a bunch of state:
-    let mut ui = Ui::setup()?;
+    let mut ui = Ui::setup_with_context(0usize)?;
     let stack = ui.add(Stack::new());
     ui.set_root(stack.as_dyn());
     let btn_up = ui.add(Button::new("Count up"));
@@ -18,20 +14,17 @@ fn main() -> anyhow::Result<()> {
     ui.get_mut(stack).add(btn_up);
     ui.get_mut(stack).add(lbl);
     ui.get_mut(stack).add(btn_down);
-    let count = Arc::new(AtomicUsize::new(0));
     let event_handler = EventHandler::entry()
         .add(Button::on_click(btn_up, {
-            let count = count.clone();
-            move |u, _| {
-                let c = count.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            move |c, u, _| {
+                *c += 1;
                 u.get_mut(lbl).set_text(format!("Clicked {c} times!"));
                 true
             }
         }))
         .add(Button::on_click(btn_down, {
-            let count = count.clone();
-            move |u, _| {
-                let c = count.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
+            move |c, u, _| {
+                *c -= 1;
                 u.get_mut(lbl).set_text(format!("Clicked {c} times!"));
                 true
             }
