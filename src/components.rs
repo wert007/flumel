@@ -6,7 +6,12 @@ use std::{
 
 use vello::Scene;
 
-use crate::{events::Event, input::Inputs, simple_text::SimpleText};
+use crate::{
+    Ui,
+    events::{Event, EventHandlerBranch},
+    input::Inputs,
+    simple_text::SimpleText,
+};
 
 pub use button::Button;
 mod button;
@@ -23,6 +28,10 @@ pub struct LayoutParams {
 #[derive(Default)]
 pub struct ComponentTree {
     buffer: Vec<Box<dyn Component>>,
+}
+
+pub trait AsDynComponentId {
+    fn as_dyn(&self) -> DynComponentId;
 }
 
 impl ComponentTree {
@@ -123,9 +132,27 @@ impl<T> ComponentId<T> {
     pub fn as_raw(&self) -> usize {
         self.0
     }
+}
 
-    pub fn as_dyn(&self) -> DynComponentId {
+impl<T> AsDynComponentId for ComponentId<T> {
+    fn as_dyn(&self) -> DynComponentId {
         DynComponentId(self.0)
+    }
+}
+
+pub trait EventHandlerCreation<T> {
+    fn on_click<E: FnMut(&mut T, &mut Ui<T>, &Event) -> bool + 'static>(
+        self,
+        endpoint: E,
+    ) -> EventHandlerBranch<T>;
+}
+
+impl<T, C: AsDynComponentId + 'static> EventHandlerCreation<T> for C {
+    fn on_click<E: FnMut(&mut T, &mut Ui<T>, &Event) -> bool + 'static>(
+        self,
+        endpoint: E,
+    ) -> EventHandlerBranch<T> {
+        EventHandlerBranch::new(move |_, e| e == &Event::Click(self.as_dyn()), endpoint)
     }
 }
 

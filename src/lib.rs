@@ -6,7 +6,7 @@ use winit::{
 };
 
 use crate::{
-    components::{Component, ComponentId, DynComponentId},
+    components::{AsDynComponentId, Component, ComponentId, DynComponentId},
     input::Inputs,
     vello_interface::SimpleVelloApp,
 };
@@ -97,8 +97,8 @@ impl<T> Ui<T> {
         &mut self.components[id]
     }
 
-    pub fn set_root(&mut self, root: impl Into<DynComponentId>) {
-        self.root = Some(root.into());
+    pub fn set_root(&mut self, root: impl AsDynComponentId) {
+        self.root = Some(root.as_dyn());
     }
 
     pub fn add<C: Component + 'static>(&mut self, c: C) -> ComponentId<C> {
